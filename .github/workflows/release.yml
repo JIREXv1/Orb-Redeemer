@@ -1,0 +1,65 @@
+name: Build and release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Build and self-test
+        shell: pwsh
+        run: |
+          $framework = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319'
+          if (-not (Test-Path (Join-Path $framework 'csc.exe'))) {
+            $framework = Join-Path $env:WINDIR 'Microsoft.NET\Framework\v4.0.30319'
+          }
+          $wpf = Join-Path $framework 'WPF'
+          New-Item -ItemType Directory -Path dist | Out-Null
+          & (Join-Path $framework 'csc.exe') /nologo /warn:4 /target:winexe /optimize+ `
+            /out:dist/Discord-Orb-Redeemer.exe `
+            /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll `
+            /r:"$(Join-Path $wpf 'WindowsBase.dll')" `
+            /r:"$(Join-Path $wpf 'UIAutomationClient.dll')" `
+            /r:"$(Join-Path $wpf 'UIAutomationTypes.dll')" OrbRedeemer.cs
+          if ($LASTEXITCODE -ne 0) { throw "Compilation failed with exit code $LASTEXITCODE." }
+          $test = Start-Process dist/Discord-Orb-Redeemer.exe -ArgumentList '--self-test' -WindowStyle Hidden -Wait -PassThru
+          if ($test.ExitCode -ne 0) { throw "Self-test failed with exit code $($test.ExitCode)." }
+
+      - name: Publish release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $source = Get-Content OrbRedeemer.cs -Raw
+          $match = [regex]::Match($source, 'AssemblyInformationalVersion\("([0-9]+\.[0-9]+\.[0-9]+)"\)')
+          if (-not $match.Success) { throw 'Could not read the release version from OrbRedeemer.cs.' }
+          $version = $match.Groups[1].Value
+          $tag = "v$version"
+          if (git ls-remote --tags origin "refs/tags/$tag") {
+            Write-Host "$tag already exists; no release was changed."
+            exit 0
+          }
+          $exe = 'dist/Discord-Orb-Redeemer.exe'
+          $hash = (Get-FileHash $exe -Algorithm SHA256).Hash
+          $notes = @"
+          ## Orb Auto-Redeemer $tag
+
+          > You are responsible for how you use this program and for any consequences to your Discord account. Confirm the selected account, client, and reserve before enabling real redemption.
+
+          **SHA-256:** ``$hash``
+
+          Built from the source in this repository and validated with the built-in self-test.
+          "@
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git tag -a $tag -m "Orb Auto-Redeemer $tag"
+          git push origin $tag
+          gh release create $tag $exe --verify-tag --title "Orb Auto-Redeemer $tag" --notes $notes
