@@ -1,7 +1,7 @@
 # Discord / Phoenix Orb Redeemer
 
 > [!WARNING]
-> You are responsible for how you use this program and for any consequences to your Discord account. Automation can violate platform rules, Discord may change its client at any time, and Orb purchases are irreversible. Confirm the selected account, client, and reserve before enabling real redemption.
+> **Using this program directly violates Discord’s Terms of Service because it automates actions on Discord.** Like self-bots and modified Discord clients, its use carries a risk of account restrictions, suspension, or permanent termination. Orb purchases are irreversible, and Discord may change or remove the “500 Orbs for 1-Day” offer at any time. You are solely responsible for choosing to use this program and for any consequences to your account.
 
 **The released EXE is compiled and published by GitHub Actions directly from the source in this repository; it is not a separately uploaded replacement build.**
 
